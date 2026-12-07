@@ -14,7 +14,7 @@
 	},
 	"license": "SEE LICENSE IN LICENSE.MD",
 	"devDependencies": {
-		"@openfin/automation-helpers": "^2.0.0-alpha.5",
+		"@openfin/automation-helpers": "^2.0.0",
 		"@wdio/cli": "10.2.0",
 		"@wdio/local-runner": "10.2.0",
 		"@wdio/mocha-framework": "10.2.0",
