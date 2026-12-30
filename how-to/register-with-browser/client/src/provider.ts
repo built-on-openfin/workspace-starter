@@ -24,7 +24,12 @@ import {
 	type WorkspacePlatformModule,
 	SUPPORTED_LANGUAGES
 } from "@openfin/workspace-platform";
-import { BROWSER_SCENARIOS, launchBrowserScenario, type BrowserScenarioId } from "./browser-scenarios";
+import {
+	BROWSER_SCENARIOS,
+	createUserPinControls,
+	launchBrowserScenario,
+	type BrowserScenarioId
+} from "./browser-scenarios";
 import type { CustomSettings } from "./shapes";
 
 const PLATFORM_ICON = "http://localhost:8080/favicon.ico";
@@ -387,6 +392,21 @@ function getCustomActions(): CustomActionsMap {
 						page: activePage
 					});
 				}
+			}
+		},
+		"set-view-pinned": async (payload: CustomActionPayload): Promise<void> => {
+			if (payload.callerType === CustomActionCallerType.ViewTabControl) {
+				const { viewIdentity, customData } = payload;
+				const pinned: boolean = customData.pinned;
+				console.info("Set view pinned", { viewIdentity, pinned });
+
+				const layout = await fin.Platform.Layout.getLayoutByViewIdentity(viewIdentity);
+				await layout.setViewPinned(viewIdentity, pinned);
+
+				// Update the control in the tab so the next click does the opposite.
+				await fin.View.wrapSync(viewIdentity).updateOptions({
+					workspacePlatform: { viewTab: { controls: createUserPinControls(pinned) } }
+				} as OpenFin.UpdatableViewOptions);
 			}
 		},
 		"rename-current-page": async (payload: CustomActionPayload): Promise<void> => {

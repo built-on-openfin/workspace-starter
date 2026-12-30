@@ -9,7 +9,8 @@ import {
 	type PageLayout,
 	type PageLayoutDetails,
 	type PageWithUpdatableRuntimeAttribs,
-	type ToolbarOptions
+	type ToolbarOptions,
+	type ViewTabControl
 } from "@openfin/workspace-platform";
 /** Identifiers for each browser launch scenario. */
 export type BrowserScenarioId =
@@ -22,7 +23,8 @@ export type BrowserScenarioId =
 	| "locked-page"
 	| "fixed-views"
 	| "duplicate-page-titles"
-	| "pinned-pages";
+	| "pinned-pages"
+	| "pinned-views";
 
 /** A browser window scenario that can be launched from the provider UI. */
 export interface BrowserScenario {
@@ -360,6 +362,115 @@ async function createPinnedPagesWindow(): Promise<BrowserWindowModule> {
 	return createdBrowserWin;
 }
 
+/**
+ * Create the pin control shown in the tab of a view the user can pin.
+ * @param pinned Whether the view is currently pinned.
+ * @returns The controls for the view tab.
+ */
+export function createUserPinControls(pinned: boolean): ViewTabControl[] {
+	return [
+		{
+			position: { relativeTo: "title", placement: "after" },
+			tooltip: pinned ? "Unpin tab" : "Pin tab",
+			iconUrl: `http://localhost:8080/icons/${pinned ? "unpin" : "pin"}.svg`,
+			action: {
+				id: "set-view-pinned",
+				// The state to apply when the control is clicked.
+				customData: { pinned: !pinned }
+			}
+		}
+	];
+}
+
+/**
+ * Create a view which is pinned by the platform and can not be unpinned, moved or closed.
+ * @param title The title of the view tab.
+ * @param url The url of the view.
+ * @returns The layout component.
+ */
+function createPlatformPinnedView(title: string, url: string): OpenFin.LayoutComponent {
+	const controls: ViewTabControl[] = [
+		{
+			position: { relativeTo: "title", placement: "after" },
+			tooltip: "Pinned by the platform",
+			iconUrl: "http://localhost:8080/icons/lock.svg",
+			disabled: true,
+			action: { id: "set-view-pinned" }
+		}
+	];
+	return {
+		type: "component",
+		componentName: "view",
+		pinned: true,
+		componentState: {
+			name: `${randomUUID()}-platform-pin`,
+			url,
+			title,
+			titlePriority: "options",
+			isClosable: false,
+			workspacePlatform: { viewTab: { controls } }
+		} as Partial<OpenFin.ViewOptions>
+	};
+}
+
+/**
+ * Create an unpinned view with a control in its tab to let the user pin it.
+ * @param title The title of the view tab.
+ * @param url The url of the view.
+ * @returns The layout component.
+ */
+function createUserPinnableView(title: string, url: string): OpenFin.LayoutComponent {
+	return {
+		type: "component",
+		componentName: "view",
+		componentState: {
+			name: `${randomUUID()}-user-pin`,
+			url,
+			title,
+			titlePriority: "options",
+			workspacePlatform: { viewTab: { controls: createUserPinControls(false) } }
+		} as Partial<OpenFin.ViewOptions>
+	};
+}
+
+/**
+ * Create a window with two platform pinned view tabs and three view tabs the user can pin.
+ * @returns The created browser window.
+ */
+async function createPinnedViewsWindow(): Promise<BrowserWindowModule> {
+	const layout: PageLayout = {
+		settings: {
+			// View tab pinning requires scrolling tab overflow.
+			tabOverflowBehavior: "scroll",
+			// This applies to every pinned tab in the layout. When false pinned tabs can not be moved or
+			// closed, which keeps the platform tabs static. The tab controls can still pin and unpin the
+			// other views because layout.setViewPinned works in both modes.
+			allowUserPinning: false
+		},
+		content: [
+			{
+				type: "stack",
+				content: [
+					createPlatformPinnedView("Platform Pin: Home", "https://examples.com"),
+					createPlatformPinnedView("Platform Pin: News", "https://openfin.co"),
+					createUserPinnableView("Research", "https://examples.com"),
+					createUserPinnableView("Notes", "https://openfin.co"),
+					createUserPinnableView("Watchlist", "https://examples.com")
+				]
+			}
+		]
+	};
+	const page: Page = await createPageWithLayout("Pinned Views", layout, false);
+
+	const options: BrowserCreateWindowRequest = {
+		workspacePlatform: { pages: [page] }
+	};
+
+	const platform = getCurrentSync();
+	const createdBrowserWin: BrowserWindowModule = await platform.Browser.createWindow(options);
+	return createdBrowserWin;
+}
+
 export const BROWSER_SCENARIOS: BrowserScenario[] = [
 	{ id: "default", label: "Launch Browser Window", launch: async () => createBrowserWindow() },
 	{
@@ -386,6 +497,11 @@ export const BROWSER_SCENARIOS: BrowserScenario[] = [
 		id: "pinned-pages",
 		label: "Launch Browser With Pinned Pages",
 		launch: createPinnedPagesWindow
+	},
+	{
+		id: "pinned-views",
+		label: "Launch Browser With Pinned Views",
+		launch: createPinnedViewsWindow
 	}
 ];
 
